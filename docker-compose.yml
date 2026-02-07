@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  user-service:
+    build: ./user-service
+    container_name: user-service
+    ports:
+      - "8001:8001"
+    environment:
+      - USER_SERVICE_HOST=0.0.0.0
+      - USER_SERVICE_PORT=8001
+      - USER_SERVICE_DEBUG=False
+      - USER_SERVICE_DATABASE_URL=sqlite:///./users.db
+    volumes:
+      - user-data:/app/data
+    networks:
+      - microservices-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  order-service:
+    build: ./order-service
+    container_name: order-service
+    ports:
+      - "8002:8002"
+    environment:
+      - ORDER_SERVICE_HOST=0.0.0.0
+      - ORDER_SERVICE_PORT=8002
+      - ORDER_SERVICE_DEBUG=False
+      - ORDER_SERVICE_DATABASE_URL=sqlite:///./orders.db
+      - ORDER_SERVICE_USER_SERVICE_URL=http://user-service:8001
+    volumes:
+      - order-data:/app/data
+    networks:
+      - microservices-network
+    depends_on:
+      user-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  user-data:
+  order-data:
+
+networks:
+  microservices-network:
+    driver: bridge
